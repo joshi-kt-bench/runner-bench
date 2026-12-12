@@ -1,0 +1,24 @@
+name: probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [blacksmith-8vcpu-ubuntu-2404, blacksmith-16vcpu-ubuntu-2404]
+        i: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash probe.sh
+        env:
+          LABEL: ${{ matrix.label }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ matrix.label }}-${{ matrix.i }}
+          path: probe.json
+          retention-days: 7
