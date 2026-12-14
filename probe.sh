@@ -9,7 +9,7 @@ n=$(nproc)
 curl -sL https://www.7-zip.org/a/7z2600-linux-x64.tar.xz | tar -xJ 7zz
 gcc -O2 -o hw hw.c >&3 2>&1
 log lscpu; lscpu >&3; log lscpu-e; lscpu -e >&3
-log dmesg; sudo dmesg 2>/dev/null | grep -iE 'tsc|hypervisor|smpboot|mhz|cpu0' | grep -v 'Command line' | head -40 >&3
+log dmesg; sudo dmesg 2>/dev/null | grep -iE 'tsc|hypervisor|smpboot|mhz|cpu0' | grep -viE 'command line|vm_token' | head -40 >&3
 log siblings; cat /sys/devices/system/cpu/cpu*/topology/thread_siblings_list 2>/dev/null | tr '\n' ' ' >&3
 tsc=$(sudo dmesg 2>/dev/null | grep -oE 'tsc: (Detected|Refined TSC clocksource calibration:) [0-9.]+ MHz' | tail -1)
 vmstat -n 2 > vm.log & vp=$!
