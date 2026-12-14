@@ -1,6 +1,13 @@
 name: probe
 on:
   workflow_dispatch:
+    inputs:
+      labels:
+        description: JSON list of runner labels
+        default: '["blacksmith-8vcpu-ubuntu-2404", "blacksmith-16vcpu-ubuntu-2404"]'
+      count:
+        description: JSON list of job indexes per label
+        default: '[1]'
 permissions:
   contents: read
 jobs:
@@ -8,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [blacksmith-8vcpu-ubuntu-2404, blacksmith-16vcpu-ubuntu-2404]
-        i: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        label: ${{ fromJSON(inputs.labels) }}
+        i: ${{ fromJSON(inputs.count) }}
     runs-on: ${{ matrix.label }}
     timeout-minutes: 10
     steps:
@@ -18,7 +25,10 @@ jobs:
         env:
           LABEL: ${{ matrix.label }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: probe-${{ matrix.label }}-${{ matrix.i }}
-          path: probe.json
+          path: |
+            probe.json
+            raw.txt
           retention-days: 7
