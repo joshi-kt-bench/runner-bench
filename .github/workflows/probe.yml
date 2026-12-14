@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [ubicloud-standard-8, ubicloud-standard-16]
+        label: [blacksmith-8vcpu-ubuntu-2404, blacksmith-16vcpu-ubuntu-2404]
         i: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     runs-on: ${{ matrix.label }}
     timeout-minutes: 10
