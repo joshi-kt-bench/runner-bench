@@ -9,11 +9,8 @@ n=$(nproc)
 curl -sL https://www.7-zip.org/a/7z2600-linux-x64.tar.xz | tar -xJ 7zz
 gcc -O2 -o hw hw.c >&3 2>&1
 log lscpu; lscpu >&3; log lscpu-e; lscpu -e >&3
-log dmidecode; sudo dmidecode -t processor -t system >&3 2>&1
-log dmesg; sudo dmesg 2>/dev/null | grep -iE 'tsc|hypervisor|smpboot|mhz|cpu0' | head -40 >&3
+log dmesg; sudo dmesg 2>/dev/null | grep -iE 'tsc|hypervisor|smpboot|mhz|cpu0' | grep -v 'Command line' | head -40 >&3
 log siblings; cat /sys/devices/system/cpu/cpu*/topology/thread_siblings_list 2>/dev/null | tr '\n' ' ' >&3
-dmi_cpu=$(sudo dmidecode -s processor-version 2>/dev/null | head -1)
-dmi_speed=$(sudo dmidecode -t processor 2>/dev/null | awk -F': ' '/Max Speed|Current Speed/{printf "%s=%s ", $1, $2}' | sed 's/\t//g')
 tsc=$(sudo dmesg 2>/dev/null | grep -oE 'tsc: (Detected|Refined TSC clocksource calibration:) [0-9.]+ MHz' | tail -1)
 vmstat -n 2 > vm.log & vp=$!
 # 7-Zip run -> "MIPS MAXFREQ"; pinned to cpu0 for 1 thread so the snapshots measure the same CPU.
@@ -50,7 +47,7 @@ jq -cn --arg label "${LABEL:-}" --arg runner "${RUNNER_NAME:-}" --arg started "$
   --arg vendor "$(f 'Vendor ID')" --arg family "$(f 'CPU family')" --arg cpumodel "$(f 'Model')" \
   --arg stepping "$(f 'Stepping')" --arg l3 "$(f 'L3 cache')" --arg mem_mb "$(awk '/^MemTotal:/{printf "%.0f",$2/1024}' /proc/meminfo)" \
   --arg cpuinfo_mhz "$(awk -F': ' '/^cpu MHz/{print int($2); exit}' /proc/cpuinfo)" \
-  --arg dmi_cpu "$dmi_cpu" --arg dmi_speed "$dmi_speed" --arg tsc "$tsc" \
+  --arg tsc "$tsc" \
   --arg pair_alone "$alone" --arg pair_with "$pairs" \
   --arg rounds "$rounds" --arg z1 "$z1" --arg z_all "$za" \
   --arg bw1_gbs "$bw1" --arg bwall_gbs "$bwall" --arg disk_write "$d" \
