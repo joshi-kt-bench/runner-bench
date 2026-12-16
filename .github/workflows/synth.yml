@@ -1,0 +1,36 @@
+name: synth
+on:
+  workflow_dispatch:
+    inputs:
+      labels:
+        description: JSON list of runner labels
+        default: '["blacksmith-8vcpu-ubuntu-2404"]'
+      count:
+        description: JSON list of job indexes per label
+        default: '[1]'
+      args:
+        description: gen.py size arguments
+        default: '--features 60 --services 30 --files 32'
+permissions:
+  contents: read
+jobs:
+  synth:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: ${{ fromJSON(inputs.labels) }}
+        i: ${{ fromJSON(inputs.count) }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash synth/bench.sh
+        env:
+          LABEL: ${{ matrix.label }}
+          SYNTH_ARGS: ${{ inputs.args }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synth-${{ matrix.label }}-${{ matrix.i }}
+          path: synth-logs
+          retention-days: 7
