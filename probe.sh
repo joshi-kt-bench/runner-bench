@@ -40,6 +40,35 @@ bw1=$(taskset -c 0 ./hw bw 256)
 bwall=$(for j in $(seq 0 $((n - 1))); do taskset -c "$j" ./hw bw 256 & done | awk '{s+=$1} END{printf "%.1f", s}')
 kill $vp
 d=$(dd if=/dev/zero of=./.dd bs=1M count=512 oflag=direct 2>&1 | awk '/copied/{print $(NF-1) $NF}'); rm -f ./.dd
+# Download speed: GitHub release (kotlinc) and Maven Central (a large jar), MB/s.
+mbps() { awk -v b="$1" -v s="$2" 'BEGIN{printf "%.1f", b/1e6/s}'; }
+KV=2.2.21
+t0=$(date +%s.%N); curl -sfL -o kc.zip "https://github.com/JetBrains/kotlin/releases/download/v$KV/kotlin-compiler-$KV.zip"; t1=$(date +%s.%N)
+dl_gh=$(mbps "$(stat -c%s kc.zip 2>/dev/null || echo 0)" "$(echo "$t1 - $t0" | bc)")
+t0=$(date +%s.%N); curl -sfL -o kce.jar "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/$KV/kotlin-compiler-embeddable-$KV.jar"; t1=$(date +%s.%N)
+dl_mvn=$(mbps "$(stat -c%s kce.jar 2>/dev/null || echo 0)" "$(echo "$t1 - $t0" | bc)"); rm -f kce.jar
+# Kotlin compile of a fixed 250-file source set: one compile alone, then nproc/2 at once (seconds).
+unzip -q kc.zip && rm -f kc.zip
+export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}
+python3 gen_kt.py kt 250
+kc() { /usr/bin/time -f %e kotlinc/bin/kotlinc kt -d "$1" -J-Xmx2g 2>&1 >/dev/null | tail -1; }
+kt1=$(kc out1 2>&1); log kotlinc-single; echo "$kt1" >&3
+par=$((n / 2)); s0=$(date +%s.%N)
+for j in $(seq 1 $par); do kc "outp$j" > "ktp$j.txt" & done; wait
+ktp=$(echo "$(date +%s.%N) - $s0" | bc); log kotlinc-parallel; cat ktp*.txt >&3
+# Small files, like unpacking a Gradle cache: write 20k 4 KiB files, then read them back cold.
+python3 -c "
+import os
+os.makedirs('sf', exist_ok=True)
+b = os.urandom(4096)
+for i in range(20000):
+    d = f'sf/{i % 200}'
+    os.makedirs(d, exist_ok=True)
+    open(f'{d}/{i}', 'wb').write(b)
+" ; t0=$(date +%s.%N); sync; t1=$(date +%s.%N)
+sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches' 2>/dev/null
+t2=$(date +%s.%N); find sf -type f -exec cat {} + > /dev/null; t3=$(date +%s.%N); rm -rf sf
+sf_sync=$(echo "$t1 - $t0" | bc); sf_read=$(echo "$t3 - $t2" | bc)
 st=$(awk 'NR==2{for(i=1;i<=NF;i++)c[$i]=i;next} NR>3{n++;s+=$c["st"];if($c["st"]>m)m=$c["st"]} END{printf "%.1f %d",s/n,m}' vm.log)
 log vmstat; cat vm.log >&3
 jq -cn --arg label "${LABEL:-}" --arg runner "${RUNNER_NAME:-}" --arg started "$(date -u +%FT%TZ)" \
@@ -51,5 +80,8 @@ jq -cn --arg label "${LABEL:-}" --arg runner "${RUNNER_NAME:-}" --arg started "$
   --arg pair_alone "$alone" --arg pair_with "$pairs" \
   --arg rounds "$rounds" --arg z1 "$z1" --arg z_all "$za" \
   --arg bw1_gbs "$bw1" --arg bwall_gbs "$bwall" --arg disk_write "$d" \
+  --arg dl_github_mbs "$dl_gh" --arg dl_maven_mbs "$dl_mvn" \
+  --arg kotlinc_single_s "$kt1" --arg kotlinc_parallel_s "$ktp" --arg kotlinc_parallel_n "$par" \
+  --arg smallfiles_sync_s "$sf_sync" --arg smallfiles_read_s "$sf_read" \
   --arg steal_avg "${st% *}" --arg steal_max "${st#* }" \
   '$ARGS.named' | tee probe.json | sed 's/^/PROBE /'
