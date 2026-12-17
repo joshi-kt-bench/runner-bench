@@ -89,6 +89,20 @@ def filler_fun(m, k, dep_call):
 """
 
 
+def light_fun(k):
+    lam = "        items.forEach { total += it }\n" if k % 6 == 1 else ""
+    return f"""
+    /** Handles item {k}. */
+    fun on{k}(id: Int, title: String?, items: List<Int>): Int {{
+        if (title.isNullOrEmpty()) {{
+            return seed + 1
+        }}
+        var total = id
+{lam}        return total % {k % 7 + 2}
+    }}
+"""
+
+
 def lambda_fun(k):
     return f"""    fun g{k}(items: List<Int>): Map<Int, List<String>> = items
         .filter {{ it % 3 != {k % 3} }}
@@ -254,9 +268,13 @@ data class Pz{n}(val id: Int, val name: String) : android.os.Parcelable
                 lines += 2
                 self.entries.append(f"Logic{n}_{fi}_{cls}(1).f0(1, null).length")
                 while lines < target - 1 or ck == 0:
-                    if ck % 5 == 4:
+                    if ck % 10 == 9:
                         out.append(lambda_fun(ck))
                         lines += 5
+                    elif ck % 2 == 1:
+                        t = light_fun(ck)
+                        out.append(t)
+                        lines += t.count("\n")
                     else:
                         out.append(filler_fun(m, ck, self.dep(fk) if ck % 3 == 0 else "seed"))
                         lines += 8
