@@ -1,0 +1,36 @@
+name: twin
+on:
+  workflow_dispatch:
+    inputs:
+      labels:
+        description: JSON list of runner labels
+        default: '["warp-ubuntu-latest-x64-8x-xfast"]'
+      count:
+        description: JSON list of job indexes per label
+        default: '[1]'
+      workers:
+        description: Gradle --max-workers (empty = nproc)
+        default: ''
+permissions:
+  contents: read
+jobs:
+  twin:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: ${{ fromJSON(inputs.labels) }}
+        i: ${{ fromJSON(inputs.count) }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash twin/bench.sh
+        env:
+          LABEL: ${{ matrix.label }}
+          MAX_WORKERS: ${{ inputs.workers }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twin-${{ matrix.label }}-${{ matrix.i }}
+          path: twin-logs
+          retention-days: 7
